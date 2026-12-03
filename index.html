@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sixska Hotel & Spa Bali — Panduan Wisata, Kuliner & Reservasi Digital</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Library untuk Unduh PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: floatSlow 4s ease-in-out infinite;
+        }
+
+        .info-panel {
+            transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease, padding 0.4s ease;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+        .info-panel.active {
+            max-height: 400px;
+            opacity: 1;
+            padding-top: 1rem;
+            padding-bottom: 0.5rem;
+        }
+
+        /* TRANSISI 2,5D PERSPECTIVE UNTUK MODAL */
+        .modal-container {
+            perspective: 1200px;
+        }
+        #bookingModal, #successModal, #googleAccountDropdown, #searchPopupModal {
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        #bookingModal.active, #successModal.active, #googleAccountDropdown.active, #searchPopupModal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        #modalContent, #successContent, #searchModalContent {
+            transform: rotateX(25deg) scale(0.75) translateY(40px);
+            opacity: 0;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease;
+            transform-style: preserve-3d;
+        }
+        #bookingModal.active #modalContent, #successModal.active #successContent, #searchPopupModal.active #searchModalContent {
+            transform: rotateX(0deg) scale(1) translateY(0);
+            opacity: 1;
+        }
+
+        #googleAccountDropdown {
+            transform: rotateX(15deg) scale(0.85) translateY(-20px);
+            transform-origin: top right;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+        }
+        #googleAccountDropdown.active {
+            transform: rotateX(0deg) scale(1) translateY(0);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 antialiased selection:bg-emerald-500 selection:text-white transition-colors duration-300">
+
+    <!-- Navbar Modern Glassmorphism -->
+    <header class="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-xl border-b border-slate-800 shadow-xs transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <div class="flex items-center space-x-3 group cursor-pointer">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white text-xl shadow-lg shadow-emerald-600/30 group-hover:scale-110 transition duration-300">🌴</div>
+                <div>
+                    <span class="font-extrabold text-lg sm:text-xl tracking-tight text-white block leading-none">SIXSKA</span>
+                    <span class="text-[10px] font-bold text-emerald-400 tracking-widest uppercase block mt-1">Hotel & Spa Bali</span>
+                </div>
+            </div>
+
+            <nav class="hidden md:flex space-x-8 text-sm font-semibold text-slate-300">
+                <a href="#destinasi" class="hover:text-emerald-400 transition">Destinasi & Kuliner</a>
+                <a href="#transportasi" class="hover:text-emerald-400 transition">Transportasi</a>
+                <a href="#reservasi" class="hover:text-emerald-400 transition">Tiket Saya</a>
+            </nav>
+
+            <div class="flex items-center space-x-3">
+                <!-- Tombol Toggle Mode Terang/Malam Interaktif -->
+                <button onclick="toggleDarkMode()" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-amber-400 transition transform active:scale-95 cursor-pointer shadow-xs" title="Ganti Mode Gelap/Terang">
+                    <span id="darkModeIcon" class="text-base">☀️</span>
+                </button>
+
+                <!-- Google Account / Profile Tab -->
+                <div class="relative modal-container">
+                    <button onclick="toggleGoogleAccountTab(event)" class="flex items-center gap-2.5 p-1.5 pl-3 rounded-full hover:bg-slate-800 transition cursor-pointer border border-slate-700 bg-slate-900 shadow-xs focus:outline-none">
+                        <span id="navProfileName" class="text-xs font-semibold text-slate-200 hidden sm:inline">Maya Putri</span>
+                        <img id="navUserAvatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150" class="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/30">
+                    </button>
+
+                    <!-- Google Account Dropdown Tab -->
+                    <div id="googleAccountDropdown" class="absolute right-0 mt-3 w-80 bg-slate-900 rounded-3xl shadow-2xl border border-slate-800 p-5 z-50 space-y-4">
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                            <span class="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Tab Akun Google</span>
+                            <button onclick="toggleGoogleAccountTab(event)" class="text-slate-400 hover:text-slate-200 text-lg font-bold p-1 cursor-pointer">&times;</button>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div class="flex flex-col items-center space-y-2">
+                                <img id="dropdownAvatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150" class="w-20 h-20 rounded-full object-cover shadow-md ring-4 ring-emerald-500/10">
+                                <h4 id="dropdownName" class="font-bold text-white text-base">Maya Putri</h4>
+                                <p id="accountHeaderEmail" class="text-xs text-slate-400 font-medium">maya.putri@gmail.com</p>
+                                <span class="bg-emerald-950 text-emerald-300 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider border border-emerald-800">Verified Guest</span>
+                            </div>
+
+                            <!-- Form Edit Identitas & Unggah Foto dari File Manager -->
+                            <div class="bg-slate-800/60 p-4 rounded-2xl space-y-3 border border-slate-800">
+                                <p class="text-xs font-bold text-white flex items-center gap-1.5">
+                                    <span>✏️</span> Edit Identitas & Foto Profil
+                                </p>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Unggah Foto dari Perangkat</label>
+                                    <input type="file" id="uploadAvatarFile" accept="image/*" onchange="previewProfileImage(event)" class="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-950 file:text-emerald-300 hover:file:bg-emerald-900 cursor-pointer">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nama Lengkap</label>
+                                    <input type="text" id="editProfileName" value="Maya Putri" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Email Akun</label>
+                                    <input type="email" id="editProfileEmail" value="maya.putri@gmail.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <button onclick="saveProfileChanges()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs transition cursor-pointer shadow-sm">Simpan Perubahan Profil</button>
+                            </div>
+
+                            <div class="space-y-2 pt-1">
+                                <button onclick="switchAccountMode()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl text-xs transition cursor-pointer">Ganti Akun Lain</button>
+                            </div>
+                        </div>
+
+                        <!-- Pilihan Akun Lain -->
+                        <div id="profileSelectView" class="space-y-3 hidden">
+                            <p class="text-xs font-semibold text-slate-300">Pilih Akun Tersedia:</p>
+                            <div class="space-y-2">
+                                <button onclick="selectGoogleAccount('Maya Putri', 'maya.putri@gmail.com', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150')" class="w-full flex items-center gap-3 p-2.5 rounded-2xl border border-slate-700 hover:bg-slate-800 transition cursor-pointer text-left">
+                                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150" class="w-9 h-9 rounded-full object-cover">
+                                    <div>
+                                        <p class="text-xs font-bold text-white">Maya Putri</p>
+                                        <p class="text-[10px] text-slate-400">maya.putri@gmail.com</p>
+                                    </div>
+                                </button>
+                                <button onclick="selectGoogleAccount('Budi Santoso', 'budi.santoso@gmail.com', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150')" class="w-full flex items-center gap-3 p-2.5 rounded-2xl border border-slate-700 hover:bg-slate-800 transition cursor-pointer text-left">
+                                    <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150" class="w-9 h-9 rounded-full object-cover">
+                                    <div>
+                                        <p class="text-xs font-bold text-white">Budi Santoso</p>
+                                        <p class="text-[10px] text-slate-400">budi.santoso@gmail.com</p>
+                                    </div>
+                                </button>
+                            </div>
+                            <button onclick="backToProfileView()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2 rounded-xl text-xs transition cursor-pointer">Kembali</button>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="#reservasi" class="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-5 py-2.5 rounded-2xl text-sm font-semibold shadow-md shadow-emerald-600/25 hover:opacity-95 transition">E-Ticket M7</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section dengan Gradasi Malam yang Menawan -->
+    <section class="relative bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-950 text-white py-24 px-4 sm:px-6 lg:px-8 overflow-hidden shadow-2xl">
+        <div class="absolute inset-0 opacity-20 bg-[radial-gradient(#34d399_1px,transparent_1px)] [background-size:28px_28px]"></div>
+        <div class="absolute -top-24 -right-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="relative max-w-4xl mx-auto text-center space-y-6">
+            <span class="inline-flex items-center gap-2 bg-emerald-900/60 border border-emerald-600/40 text-emerald-200 text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wider shadow-inner backdrop-blur-md">
+                <span>✨</span> M7 — Layanan Resor, Kuliner & Transportasi Digital Bali
+            </span>
+            <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight leading-tight">Jelajahi Keindahan Bali & Kelola Wisata Anda</h1>
+            <p id="heroSubtitle" class="text-emerald-100/90 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">Panduan eksklusif destinasi, jajanan tradisional, bus umum, serta akses digital instan untuk perjalanan Maya Putri.</p>
+            
+            <!-- TAB PENCARIAN DENGAN LIVE SUGGESTION -->
+            <div class="pt-4 max-w-2xl mx-auto relative modal-container">
+                <div class="bg-white/10 backdrop-blur-xl p-2.5 rounded-3xl border border-white/20 shadow-2xl flex items-center ring-4 ring-emerald-500/10">
+                    <span class="pl-4 text-xl">🔍</span>
+                    <input type="text" id="searchInput" onkeyup="handleSearchInput()" placeholder="Cari destinasi wisata, kuliner, atau transportasi (cth: Tanah Lot, Sanur Beach, Laklak, Bus)..." class="w-full bg-transparent px-4 py-3 text-sm text-white placeholder-emerald-200/70 focus:outline-none font-medium">
+                    <button onclick="clearSearch()" class="bg-white/20 hover:bg-white/30 text-white text-xs font-semibold px-5 py-3 rounded-2xl transition cursor-pointer">Reset</button>
+                </div>
+
+                <!-- Dropdown Pop-up Saran Pencarian -->
+                <div id="searchSuggestions" class="absolute left-0 right-0 mt-2 bg-slate-900 rounded-3xl shadow-2xl border border-slate-800 max-h-64 overflow-y-auto z-50 hidden text-left divide-y divide-slate-800"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-24">
+
+        <!-- KARTU RESERVASI DIGITAL M7 -->
+        <section id="reservasi" class="scroll-mt-24 space-y-4">
+            <div id="eTicketCard" class="bg-gradient-to-br from-emerald-800 via-teal-800 to-slate-900 rounded-3xl text-white p-6 sm:p-12 shadow-2xl relative overflow-hidden">
+                <div class="absolute -right-16 -bottom-16 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+                
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 border-b border-white/20 pb-8 mb-8">
+                    <div>
+                        <span class="bg-amber-400 text-slate-900 font-extrabold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider shadow-sm">Status: Confirmed / Paid</span>
+                        <h2 class="text-2xl sm:text-4xl font-extrabold mt-3">E-Ticket & Reservasi Digital</h2>
+                        <p class="text-emerald-100 text-sm mt-1">Nomor Konfirmasi: <span class="font-mono font-bold tracking-wider bg-white/15 px-3 py-1 rounded-xl">BLI-2026-88942</span></p>
+                    </div>
+                    <div class="bg-white p-4 rounded-3xl shadow-2xl flex flex-col items-center">
+                        <div class="w-32 h-32 bg-slate-900 rounded-2xl flex items-center justify-center text-white font-mono text-[11px] text-center p-2 leading-relaxed shadow-inner">
+                            <br><span id="qrName" class="font-bold text-emerald-400"><img src="QRcode.png" alt="QR Code">
+                        </div>
+                        <span class="text-xs text-slate-700 font-bold mt-2.5">Scan saat masuk hotel</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-sm">
+                    <div class="bg-white/10 backdrop-blur-md p-5 rounded-2xl border border-white/15 shadow-sm">
+                        <p class="text-emerald-200 text-xs font-bold uppercase tracking-wider">Nama Tamu</p>
+                        <p id="guestNameDisplay" class="text-lg font-bold mt-1.5">Maya Putri</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md p-5 rounded-2xl border border-white/15 shadow-sm">
+                        <p class="text-emerald-200 text-xs font-bold uppercase tracking-wider">Detail Tamu & Durasi</p>
+                        <p class="text-lg font-bold mt-1.5">2 Dewasa + 1 Anak</p>
+                        <p class="text-xs text-emerald-100 mt-0.5">Durasi: 2 Malam</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md p-5 rounded-2xl border border-white/15 shadow-sm">
+                        <p class="text-emerald-200 text-xs font-bold uppercase tracking-wider">Waktu Kedatangan</p>
+                        <p class="text-lg font-bold mt-1.5">14.00 WITA</p>
+                        <p class="text-xs text-emerald-100 mt-0.5">Simulasi Check-in</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md p-5 rounded-2xl border border-white/15 shadow-sm">
+                        <p class="text-emerald-200 text-xs font-bold uppercase tracking-wider">Akomodasi & Request</p>
+                        <p class="text-base font-bold mt-1.5">Deluxe Family Suite</p>
+                        <p class="text-xs text-amber-200 mt-0.5 italic">"Extra pillow & high floor view"</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Unduh PDF -->
+            <div class="text-center pt-2">
+                <button onclick="downloadETicketPDF()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-8 py-3.5 rounded-2xl text-xs transition transform active:scale-95 cursor-pointer shadow-lg inline-flex items-center gap-2">
+                    <span>📥</span> Unduh E-Ticket (PDF)
+                </button>
+            </div>
+        </section>
+
+        <!-- DESTINASI & KULINER -->
+        <section id="destinasi" class="scroll-mt-24 space-y-10">
+            <div class="text-center max-w-2xl mx-auto space-y-3">
+                <span class="bg-emerald-950 text-emerald-300 text-xs font-extrabold px-3.5 py-1.5 rounded-full uppercase tracking-wider border border-emerald-800">Rekomendasi Pilihan</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">Destinasi Wisata & Kuliner Tradisional</h2>
+                <p class="text-slate-400 text-sm sm:text-base">Gunakan tab pencarian di atas atau pilih langsung kartu di bawah ini untuk melihat detail lengkap.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+
+                <!-- 1. TANAH LOT -->
+                <div class="search-card bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-md hover:shadow-2xl transition duration-300 flex flex-col justify-between group" data-title="Tanah Lot" data-category="Destinasi Wisata" data-price="Rp30.000 (Dewasa) / Rp20.000 (Anak)" data-source="Tanahlot.id & Traveloka" data-keywords="tanah lot tabanan pura pantai sunset wisata">
+                    <div>
+                        <div class="h-52 overflow-hidden bg-slate-800 relative">
+                            <img src="WhatsApp Image 2026-11-11 at 12.42.41.jpeg" alt="Tanah Lot" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+                            <span class="absolute top-4 left-4 bg-slate-900/90 backdrop-blur-md text-blue-400 text-xs font-bold px-3 py-1 rounded-full shadow-md">Tabanan</span>
+                        </div>
+                        <div class="p-6 space-y-3">
+                            <h3 class="text-xl font-bold text-white group-hover:text-emerald-400 transition">Tanah Lot</h3>
+                            <p class="text-slate-400 text-xs leading-relaxed">Pura ikonik di atas batu karang tepi laut dengan panorama sunset yang menakjubkan.</p>
+                        </div>
+                    </div>
+                    <div class="p-6 pt-0 space-y-3">
+                        <button onclick="toggleInfo('tanahlot')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-3 rounded-2xl transition cursor-pointer">Lihat Harga & Sumber</button>
+                        <div id="tanahlot" class="info-panel border-t border-slate-800 text-xs space-y-2 text-slate-400">
+                            <p><strong>Harga Tiket Domestik:</strong><br>• Dewasa: Rp30.000<br>• Anak (5-10 th): Rp20.000</p>
+                            <p><strong>Sumber:</strong> Tanahlot.id & Traveloka</p>
+                        </div>
+                        <button onclick="openBooking('Tanah Lot', 'Rp30.000 (Dewasa) / Rp20.000 (Anak)')" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold text-xs py-3 rounded-2xl transition cursor-pointer shadow-md shadow-emerald-600/20">Beli Tiket Sekarang</button>
+                    </div>
+                </div>
+            
+                 <!-- 2. Ubud -->
+                <div class="search-card bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-md hover:shadow-2xl transition duration-300 flex flex-col justify-between group" data-title="Ubud" data-category="Destinasi Wisata" data-price="Rp25.000 (Dewasa) / Rp15.000 (Anak)" data-source="Ubud.id & Traveloka" data-keywords="ubud bali agrowisata taman sunset wisata">
+                    <div>
+                        <div class="h-52 overflow-hidden bg-slate-800 relative">
+                            <img src="ubudtest.jpg" alt="Ubud" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+                            <span class="absolute top-4 left-4 bg-slate-900/90 backdrop-blur-md text-blue-400 text-xs font-bold px-3 py-1 rounded-full shadow-md">Bali</span>
+                        </div>
+                        <div class="p-6 space-y-3">
+                            <h3 class="text-xl font-bold text-white group-hover:text-emerald-400 transition">Ubud</h3>
+                            <p class="text-slate-400 text-xs leading-relaxed">Taman pertanian yang indah dengan udara segar dan suasana spiritual yang menenangkan.</p>
+                        </div>
+                    </div>
+                    <div class="p-6 pt-0 space-y-3">
+                        <button onclick="toggleInfo('ubud')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-3 rounded-2xl transition cursor-pointer">Lihat Harga & Sumber</button>
+                        <div id="ubud" class="info-panel border-t border-slate-800 text-xs space-y-2 text-slate-400">
+                            <p><strong>Harga Tiket Domestik:</strong><br>• Dewasa: Rp25.000<br>• Anak (5-10 th): Rp15.000</p>
+                            <p><strong>Sumber:</strong> Ubud.id & Traveloka</p>
+                        </div>
+                        <button onclick="openBooking('Ubud', 'Rp25.000 (Dewasa) / Rp15.000 (Anak)')" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold text-xs py-3 rounded-2xl transition cursor-pointer shadow-md shadow-emerald-600/20">Beli Tiket Sekarang</button>
+                    </div>
+                </div>
+
+                <!-- 3. SANUR BEACH -->
+                <div class="search-card bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-md hover:shadow-2xl transition duration-300 flex flex-col justify-between group" data-title="Sanur Beach" data-category="Destinasi Wisata" data-price="Gratis (Biaya Parkir Rp2.000 - Rp5.000)" data-source="Panduan Wisata Bali & Dinas Pariwisata" data-keywords="sanur beach pantai denpasar sunrise matahari terbit perahu tradisional keluarga wisata">
+                    <div>
+                        <div class="h-52 overflow-hidden bg-slate-800 relative">
+                            <img src="https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=800" alt="Sanur Beach" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+                            <span class="absolute top-4 left-4 bg-slate-900/90 backdrop-blur-md text-teal-400 text-xs font-bold px-3 py-1 rounded-full shadow-md">Denpasar Selatan</span>
+                        </div>
+                        <div class="p-6 space-y-3">
+                            <h3 class="text-xl font-bold text-white group-hover:text-emerald-400 transition">Sanur Beach</h3>
+                            <p class="text-slate-400 text-xs leading-relaxed">Kawasan pantai di Sanur, pesisir tenggara Bali, menawarkan suasana yang jauh lebih tenang dan santai dibandingkan area pantai barat yang berombak besar atau ramai beach club. Banyak pengunjung menyoroti pemandangan matahari terbit yang damai, siluet perahu tradisional, serta suasana bersahabat yang cocok untuk keluarga maupun jalan santai.</p>
+                        </div>
+                    </div>
+                    <div class="p-6 pt-0 space-y-3">
+                        <button onclick="toggleInfo('sanur')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-3 rounded-2xl transition cursor-pointer">Lihat Harga & Sumber</button>
+                        <div id="sanur" class="info-panel border-t border-slate-800 text-xs space-y-2 text-slate-400">
+                            <p><strong>Tiket Masuk Kawasan:</strong><br>• Tiket Masuk: Gratis<br>• Parkir Motor/Mobil: Rp2.000 – Rp5.000</p>
+                            <p><strong>Sumber:</strong> Panduan Wisata Bali & Dinas Pariwisata</p>
+                        </div>
+                        <button onclick="openBooking('Sanur Beach', 'Gratis (Biaya Parkir Rp2.000 - Rp5.000)')" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold text-xs py-3 rounded-2xl transition cursor-pointer shadow-md shadow-emerald-600/20">Beli Tiket Sekarang</button>
+                    </div>
+                </div>
+
+                <!-- 3. JAJA LAKLAK -->
+                <div class="search-card bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-md hover:shadow-2xl transition duration-300 flex flex-col justify-between group" data-title="Jaja Laklak" data-category="Kuliner Tradisional" data-price="Rp3.000 - Rp29.000 per porsi" data-source="Ceraken Kebudayaan Bali" data-keywords="jaja laklak kuliner tradisional jajanan bali serabi">
+                    <div>
+                        <div class="h-52 overflow-hidden bg-slate-800 relative">
+                            <img src="WhatsApp Image 2026-11-11 at 12.42.42 (1).jpeg" alt="Jaja Laklak" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+                            <span class="absolute top-4 left-4 bg-slate-900/90 backdrop-blur-md text-emerald-400 text-xs font-bold px-3 py-1 rounded-full shadow-md">Kuliner Bali</span>
+                        </div>
+                        <div class="p-6 space-y-3">
+                            <h3 class="text-xl font-bold text-white group-hover:text-emerald-400 transition">Jaja Laklak</h3>
+                            <p class="text-slate-400 text-xs leading-relaxed">Jajanan tradisional bulat mirip serabi dari tepung beras dengan taburan kelapa & gula merah cair.</p>
+                        </div>
+                    </div>
+                    <div class="p-6 pt-0 space-y-3">
+                        <button onclick="toggleInfo('laklak')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-3 rounded-2xl transition cursor-pointer">Lihat Harga & Sumber</button>
+                        <div id="laklak" class="info-panel border-t border-slate-800 text-xs space-y-2 text-slate-400">
+                            <p><strong>Harga Porsi:</strong><br>• Pasar: Rp3.000–Rp5.000<br>• Warung/Kafe: Rp5.000–Rp29.000</p>
+                            <p><strong>Sumber:</strong> Ceraken Kebudayaan Bali</p>
+                        </div>
+                        <button onclick="openBooking('Jaja Laklak (Kuliner)', 'Rp3.000 - Rp29.000 per porsi')" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold text-xs py-3 rounded-2xl transition cursor-pointer shadow-md shadow-emerald-600/20">Beli Tiket Sekarang</button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- TRANSPORTASI: TRANS METRO DEWATA -->
+        <section id="transportasi" class="scroll-mt-24 bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-md">
+            <div class="search-card grid grid-cols-1 lg:grid-cols-2" data-title="Trans Metro Dewata" data-category="Transportasi Umum" data-price="Rp4.400 Umum / Rp2.000 Khusus" data-source="ANTARA News & IDN Times" data-keywords="trans metro dewata bus transportasi umum denpasar badung gianyar tabanan">
+                <div class="h-72 lg:h-auto overflow-hidden bg-slate-800 relative">
+                    <img src="dewata.jpg" alt="Trans Metro Dewata" class="w-full h-full object-cover hover:scale-105 transition duration-500">
+                </div>
+                <div class="p-8 sm:p-12 flex flex-col justify-between space-y-6">
+                    <div class="space-y-4">
+                        <span class="bg-rose-950 text-rose-300 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider inline-block border border-rose-900">Transportasi Umum</span>
+                        <h3 class="text-2xl sm:text-3xl font-extrabold text-white">Trans Metro Dewata</h3>
+                        <p class="text-slate-400 text-sm leading-relaxed">Bus umum ber-AC yang melayani kawasan Denpasar, Badung, Gianyar, dan Tabanan untuk membantu mobilitas wisatawan dengan tarif terjangkau.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <button onclick="toggleInfo('bus')" class="w-full sm:w-auto bg-slate-800 text-white px-6 py-3.5 rounded-2xl text-xs font-semibold hover:bg-slate-700 transition cursor-pointer shadow-sm">Lihat Tarif & Sumber</button>
+                        <div id="bus" class="info-panel grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-800 text-xs">
+                            <div class="bg-slate-800/60 p-3.5 rounded-2xl space-y-1 border border-slate-700">
+                                <p class="font-bold text-white">Tarif Umum</p>
+                                <p class="text-slate-400">Rp4.400 / perjalanan (QRIS/Kartu).</p>
+                            </div>
+                            <div class="bg-slate-800/60 p-3.5 rounded-2xl space-y-1 border border-slate-700">
+                                <p class="font-bold text-white">Tarif Khusus</p>
+                                <p class="text-slate-400">Rp2.000 (Pelajar/Lansia/Disabilitas).</p>
+                            </div>
+                            <div class="bg-slate-800/60 p-3.5 rounded-2xl space-y-1 border border-slate-700">
+                                <p class="font-bold text-white">Sumber</p>
+                                <p class="text-slate-400">ANTARA News & IDN Times.</p>
+                            </div>
+                        </div>
+                        <div>
+                            <button onclick="openBooking('Trans Metro Dewata (Bus)', 'Rp4.400 Umum / Rp2.000 Khusus')" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white px-6 py-3.5 rounded-2xl text-xs font-semibold transition cursor-pointer shadow-md shadow-emerald-600/20">Beli Tiket Sekarang</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- POP-UP HASIL PENCARIAN DENGAN TRANSISI 2,5D -->
+    <div id="searchPopupModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 flex items-center justify-center p-4 modal-container">
+        <div id="searchModalContent" class="bg-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl relative text-center border border-slate-800">
+            <button onclick="closeSearchPopup()" class="absolute right-5 top-5 text-slate-400 hover:text-slate-200 text-xl font-bold p-1 cursor-pointer">&times;</button>
+            <div class="w-16 h-16 bg-emerald-950 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-2xl font-bold shadow-inner">📍</div>
+            
+            <div class="space-y-2">
+                <span id="popupCategory" class="bg-emerald-950 text-emerald-300 text-xs font-bold px-3.5 py-1 rounded-full uppercase tracking-wider border border-emerald-800">Kategori</span>
+                <h3 id="popupTitle" class="text-2xl font-bold text-white pt-1">Nama Destinasi</h3>
+            </div>
+
+            <div class="bg-slate-800/60 p-4 rounded-2xl space-y-2 text-left border border-slate-700">
+                <p class="text-xs text-slate-400 font-semibold">Informasi Harga:</p>
+                <p id="popupPrice" class="font-bold text-white text-base">-</p>
+                <p class="text-[11px] text-slate-400 pt-1">Sumber: <span id="popupSource">-</span></p>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeSearchPopup()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-3 rounded-2xl transition cursor-pointer">Tutup</button>
+                <button id="popupBuyBtn" onclick="" class="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold py-3 rounded-2xl transition cursor-pointer shadow-md shadow-emerald-600/20">Beli Tiket Sekarang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal / Formulir Pembelian Tiket -->
+    <div id="bookingModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 flex items-center justify-center p-4 modal-container">
+        <div id="modalContent" class="bg-slate-900 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl relative max-h-[90vh] overflow-y-auto border border-slate-800">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-4">
+                <div>
+                    <span class="text-emerald-400 font-bold text-xs uppercase tracking-wider">Formulir Pemesanan</span>
+                    <h3 id="modalTitle" class="text-xl font-bold text-white mt-1">Destinasi / Layanan</h3>
+                </div>
+                <button onclick="closeBooking()" class="text-slate-400 hover:text-slate-200 text-xl font-bold p-2 cursor-pointer">&times;</button>
+            </div>
+
+            <div class="space-y-4 text-sm">
+                <div class="bg-slate-800/60 p-4 rounded-2xl space-y-1 border border-slate-700">
+                    <p class="text-xs text-slate-400 font-semibold">Informasi Tarif:</p>
+                    <p id="modalPrice" class="font-bold text-white">-</p>
+                </div>
+
+                <div class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Pemesan</label>
+                        <input type="text" id="inputName" value="Maya Putri" class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Jumlah Dewasa</label>
+                            <input type="number" id="inputAdult" value="2" min="1" class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Jumlah Anak</label>
+                            <input type="number" id="inputChild" value="1" min="0" class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Kunjungan</label>
+                        <input type="date" id="inputDate" class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Metode Pembayaran</label>
+                        <select id="inputPayment" class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs">
+                            <option>QRIS (Instant QR)</option>
+                            <option>Virtual Account (BCA / Mandiri)</option>
+                            <option>E-Wallet (GoPay / OVO)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeBooking()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-3.5 rounded-2xl text-xs transition cursor-pointer">Batal</button>
+                <button onclick="submitBooking()" class="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold py-3.5 rounded-2xl text-xs transition cursor-pointer shadow-md shadow-emerald-600/20">Konfirmasi & Bayar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Sukses Pembayaran -->
+    <div id="successModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 flex items-center justify-center p-4 modal-container">
+        <div id="successContent" class="bg-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl text-center relative border border-slate-800">
+            <div class="w-16 h-16 bg-emerald-950 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-2xl font-bold shadow-inner">✓</div>
+            <div class="space-y-2">
+                <h3 class="text-xl font-bold text-white">Transaksi Berhasil</h3>
+                <p class="text-sm text-slate-400 leading-relaxed">Pembayaran berhasil. Terima kasih sudah bertransaksi dengan kami!</p>
+            </div>
+            <button onclick="closeSuccessModal()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold py-3.5 rounded-2xl transition cursor-pointer shadow-md shadow-emerald-600/20">Tutup</button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 border-t border-slate-800 mt-28 py-12 text-center text-xs text-slate-400 space-y-2">
+        <p class="font-bold text-slate-200">Sixska Hotel & Spa Bali</p>
+        <p class="font-medium">&copy; 2026 All Rights Reserved — Panduan Wisata, Kuliner & Transportasi Digital</p>
+    </footer>
+
+    <!-- Script JavaScript Terintegrasi -->
+    <script>
+        document.getElementById('inputDate').valueAsDate = new Date();
+
+        // Toggle Dark Mode / Light Mode secara Interaktif Dua Arah
+        function toggleDarkMode() {
+            const htmlEl = document.documentElement;
+            const iconEl = document.getElementById('darkModeIcon');
+            
+            if (htmlEl.classList.contains('dark')) {
+                htmlEl.classList.remove('dark');
+                iconEl.innerText = '🌙';
+                localStorage.setItem('theme', 'light');
+            } else {
+                htmlEl.classList.add('dark');
+                iconEl.innerText = '☀️';
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const htmlEl = document.documentElement;
+            const iconEl = document.getElementById('darkModeIcon');
+            const savedTheme = localStorage.getItem('theme');
+
+            if (savedTheme === 'light') {
+                htmlEl.classList.remove('dark');
+                iconEl.innerText = '🌙';
+            } else {
+                htmlEl.classList.add('dark');
+                iconEl.innerText = '☀️';
+            }
+        });
+
+        // Fungsi Unduh E-Ticket PDF
+        function downloadETicketPDF() {
+            const element = document.getElementById('eTicketCard');
+            const options = {
+                margin:       10,
+                filename:     'E-Ticket-Sixska-Hotel-Spa.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
+            };
+
+            html2pdf().from(element).set(options).save().then(() => {
+                alert('E-Ticket berhasil diunduh dalam format PDF!');
+            });
+        }
+
+        function toggleInfo(id) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('active')) {
+                el.classList.remove('active');
+            } else {
+                el.classList.add('active');
+            }
+        }
+
+        function openBooking(title, price) {
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalPrice').innerText = price;
+            document.getElementById('bookingModal').classList.add('active');
+        }
+
+        function closeBooking() {
+            document.getElementById('bookingModal').classList.remove('active');
+        }
+
+        function submitBooking() {
+            closeBooking();
+            document.getElementById('successModal').classList.add('active');
+        }
+
+        function closeSuccessModal() {
+            document.getElementById('successModal').classList.remove('active');
+        }
+
+        // Live Search Suggestion & Pop-Up Handler
+        function handleSearchInput() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const suggestionsBox = document.getElementById('searchSuggestions');
+            const cards = document.querySelectorAll('.search-card');
+
+            suggestionsBox.innerHTML = '';
+
+            if (query === '') {
+                suggestionsBox.classList.add('hidden');
+                return;
+            }
+
+            let matches = [];
+            cards.forEach(card => {
+                const title = card.getAttribute('data-title');
+                const category = card.getAttribute('data-category');
+                const price = card.getAttribute('data-price');
+                const source = card.getAttribute('data-source');
+                const keywords = card.getAttribute('data-keywords');
+
+                if (keywords.includes(query) || title.toLowerCase().includes(query) || category.toLowerCase().includes(query)) {
+                    matches.push({ title, category, price, source });
+                }
+            });
+
+            if (matches.length > 0) {
+                matches.forEach(item => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-full text-left px-4 py-3.5 hover:bg-slate-800 transition flex items-center justify-between cursor-pointer';
+                    btn.innerHTML = `
+                        <div>
+                            <p class="text-xs font-bold text-white">${item.title}</p>
+                            <p class="text-[10px] text-emerald-400 font-semibold">${item.category}</p>
+                        </div>
+                        <span class="text-xs bg-emerald-950 text-emerald-300 font-bold px-3 py-1 rounded-full">Lihat Detail</span>
+                    `;
+                    btn.onclick = () => {
+                        showSearchPopup(item.title, item.category, item.price, item.source);
+                        suggestionsBox.classList.add('hidden');
+                    };
+                    suggestionsBox.appendChild(btn);
+                });
+                suggestionsBox.classList.remove('hidden');
+            } else {
+                const div = document.createElement('div');
+                div.className = 'px-4 py-4 text-xs text-slate-400 text-center font-medium';
+                div.innerText = 'Tidak ada destinasi atau transportasi yang cocok.';
+                suggestionsBox.appendChild(div);
+                suggestionsBox.classList.remove('hidden');
+            }
+        }
+
+        function showSearchPopup(title, category, price, source) {
+            document.getElementById('popupTitle').innerText = title;
+            document.getElementById('popupCategory').innerText = category;
+            document.getElementById('popupPrice').innerText = price;
+            document.getElementById('popupSource').innerText = source;
+
+            const buyBtn = document.getElementById('popupBuyBtn');
+            buyBtn.onclick = () => {
+                closeSearchPopup();
+                openBooking(title, price);
+            };
+
+            document.getElementById('searchPopupModal').classList.add('active');
+        }
+
+        function closeSearchPopup() {
+            document.getElementById('searchPopupModal').classList.remove('active');
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('searchSuggestions').classList.add('hidden');
+        }
+
+        window.addEventListener('click', function(e) {
+            const suggestionsBox = document.getElementById('searchSuggestions');
+            const searchInput = document.getElementById('searchInput');
+            if (suggestionsBox && !suggestionsBox.contains(e.target) && e.target !== searchInput) {
+                suggestionsBox.classList.add('hidden');
+            }
+        });
+
+        // Fungsi Google Account Tab & Edit Profil
+        function toggleGoogleAccountTab(event) {
+            event.stopPropagation();
+            const dropdown = document.getElementById('googleAccountDropdown');
+            dropdown.classList.toggle('active');
+        }
+
+        window.addEventListener('click', function(e) {
+            const dropdown = document.getElementById('googleAccountDropdown');
+            if (dropdown && !dropdown.contains(e.target) && !e.target.closest('button[onclick*="toggleGoogleAccountTab"]')) {
+                dropdown.classList.remove('active');
+            }
+        });
+
+        function switchAccountMode() {
+            document.getElementById('profileSelectView').classList.remove('hidden');
+        }
+
+        function backToProfileView() {
+            document.getElementById('profileSelectView').classList.add('hidden');
+        }
+
+        // Preview dan Pasang Foto Profil dari File Manager Pengguna
+        function previewProfileImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const newAvatarUrl = e.target.result;
+                    document.getElementById('navUserAvatar').src = newAvatarUrl;
+                    document.getElementById('dropdownAvatar').src = newAvatarUrl;
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function saveProfileChanges() {
+            const newName = document.getElementById('editProfileName').value;
+            const newEmail = document.getElementById('editProfileEmail').value;
+
+            if(!newName) {
+                alert('Nama tidak boleh kosong!');
+                return;
+            }
+
+            document.getElementById('navProfileName').innerText = newName;
+            document.getElementById('dropdownName').innerText = newName;
+            document.getElementById('accountHeaderEmail').innerText = newEmail;
+            document.getElementById('guestNameDisplay').innerText = newName;
+            document.getElementById('qrName').innerText = newName.toUpperCase();
+            document.getElementById('inputName').value = newName;
+            document.getElementById('heroSubtitle').innerText = `Panduan lengkap destinasi, jajanan tradisional, bus umum, serta akses digital instan untuk perjalanan ${newName}.`;
+
+            alert('Profil dan identitas berhasil diperbarui!');
+            document.getElementById('googleAccountDropdown').classList.remove('active');
+        }
+
+        function selectGoogleAccount(name, email, avatarUrl) {
+            document.getElementById('navUserAvatar').src = avatarUrl;
+            document.getElementById('dropdownAvatar').src = avatarUrl;
+            document.getElementById('dropdownName').innerText = name;
+            document.getElementById('accountHeaderEmail').innerText = email;
+            document.getElementById('navProfileName').innerText = name;
+            document.getElementById('editProfileName').value = name;
+            document.getElementById('editProfileEmail').value = email;
+
+            document.getElementById('guestNameDisplay').innerText = name;
+            document.getElementById('qrName').innerText = name.toUpperCase();
+            document.getElementById('inputName').value = name;
+            document.getElementById('heroSubtitle').innerText = `Panduan lengkap destinasi, jajanan tradisional, bus umum, serta akses digital instan untuk perjalanan ${name}.`;
+
+            backToProfileView();
+            document.getElementById('googleAccountDropdown').classList.remove('active');
+        }
+    </script>
+
+</body>
+</html>
